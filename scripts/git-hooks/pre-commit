@@ -1,0 +1,14 @@
+#!/bin/sh
+# Перед коммитом: документы (DOC-1) и ruff по изменённым файлам. python3 на Windows бывает заглушкой магазина.
+for python_name in python python3; do
+    if "$python_name" -c "" >/dev/null 2>&1; then
+        "$python_name" scripts/check_docs.py || exit 1
+        break
+    fi
+done
+changed_list="$(git diff --cached --name-only --diff-filter=ACMR -- '*.py')"
+if [ -n "$changed_list" ] && command -v ruff >/dev/null 2>&1; then
+    # shellcheck disable=SC2086 — список файлов без пробелов в именах
+    ruff check --quiet $changed_list || exit 1
+fi
+exit 0

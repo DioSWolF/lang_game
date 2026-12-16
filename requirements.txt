@@ -1,0 +1,3 @@
+# Прототип legacy/ (ADR-001). Стек нового кода — после решения Q-1 в docs/QUESTIONS.md.
+pygame==2.6.1
+pygame-menu==4.5.2

@@ -1,0 +1,51 @@
+#!/usr/bin/env bash
+# Гейт коммитов (TEXT-7): заголовок «Область: что сделал», в сообщении — строка «Проверено: <чем>» (тесты, стражи, ruff,
+# mypy) или «Проверено: нет — <почему>». Режим — `git config project.verifyGate`: enforce (по умолчанию) отказывает;
+# observe пишет нарушение в журнал .git/verify-gate.log и пропускает; off — молчит. Слияние без своей строки проходит,
+# если строку несут все сливаемые коммиты. Подключение: `git config core.hooksPath scripts/git-hooks`.
+set -uo pipefail
+export LC_ALL=C.UTF-8
+
+gate_mode="$(git config --get project.verifyGate || echo enforce)"
+[ "$gate_mode" = off ] && exit 0
+
+message_file="$1"
+VERIFIED_LINE_RE='^Проверено: [^[:space:].,;:!?—-].{2,}'
+SUBJECT_RE='^[^:]{2,40}: [^[:space:]]'
+SERVICE_SUBJECT_RE='^(Revert |fixup! |squash! |amend! |Merge )'
+
+has_verified_line() {
+    grep -qE "$VERIFIED_LINE_RE"
+}
+
+# Сливаемые коммиты без строки «Проверено:» — их заголовки; пусто — все проверены.
+list_unverified_merged() {
+    local commit_hash
+    for commit_hash in $(git rev-list --no-merges HEAD..MERGE_HEAD); do
+        git log -1 --format=%B "$commit_hash" | has_verified_line || git log -1 --format='%h %s' "$commit_hash"
+    done
+}
+
+problem=""
+subject="$(grep -vE '^(#|$)' "$message_file" | head -n 1)"
+if git rev-parse -q --verify MERGE_HEAD >/dev/null 2>&1; then
+    if ! has_verified_line < "$message_file"; then
+        unverified_list="$(list_unverified_merged)"
+        [ -n "$unverified_list" ] && problem="слияние без «Проверено:», и его нет у коммитов: ${unverified_list//$'\n'/; }"
+    fi
+elif printf '%s\n' "$subject" | grep -qE "$SERVICE_SUBJECT_RE"; then
+    problem=""
+elif ! printf '%s\n' "$subject" | grep -qE "$SUBJECT_RE"; then
+    problem="заголовок не «Область: что сделал»"
+elif ! has_verified_line < "$message_file"; then
+    problem="нет строки «Проверено: <чем>» (или «Проверено: нет — <почему>»)"
+fi
+[ -z "$problem" ] && exit 0
+
+log_file="$(git rev-parse --git-common-dir)/verify-gate.log"
+printf '%s\t%s\t%s\t%s\n' "$(date '+%Y-%m-%d %H:%M')" "$gate_mode" "$subject" "$problem" >> "$log_file"
+if [ "$gate_mode" = enforce ]; then
+    printf 'Коммит отклонён: %s. Режим гейта — git config project.verifyGate (enforce/observe/off).\n' "$problem" >&2
+    exit 1
+fi
+exit 0

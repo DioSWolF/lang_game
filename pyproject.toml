@@ -1,0 +1,56 @@
+[project]
+name = "lang-game"
+version = "0.1.0"
+description = "Игра-тренажёр: ловить правильный ответ среди падающих вариантов; содержимое — сменные паки"
+requires-python = ">=3.12"
+
+# Линтер (CODE-15): набор правил общий для проектов; ослабить — только ADR (FMT-9).
+[tool.ruff]
+line-length = 120
+target-version = "py312"
+# legacy/ — замороженный прототип, не правится (ADR-001).
+extend-exclude = [".venv", "venv", "legacy"]
+# Хуки передают ruff список файлов: исключения действуют и на файлы, названные явно.
+force-exclude = true
+
+[tool.ruff.lint]
+# Пустые строки между функциями и классами (E30x) — правила предпросмотра: включены поимённо.
+preview = true
+explicit-preview-rules = true
+select = [
+    "E4", "E7", "E9", "F", "I", "B", "UP", "SIM", "C4", "DTZ", "PLW1510", "RUF", "FURB", "PIE", "PERF",
+    "RET", "N", "C901", "BLE", "S", "ASYNC", "E301", "E302", "E303", "E305", "E501",
+]
+ignore = [
+    "RUF001", "RUF002", "RUF003",  # кириллица и иероглифы в строках и комментариях — не «похожие символы»
+]
+
+[tool.ruff.lint.pycodestyle]
+# Строка кода — до 140 знаков (CODE-3); 120 выше — ширина, по которой ruff переносит импорты.
+max-line-length = 140
+
+[tool.ruff.lint.mccabe]
+max-complexity = 12
+
+[tool.ruff.lint.per-file-ignores]
+# Тесты: assert и временные файлы — норма.
+"**/tests/**" = ["S101", "S105", "S106", "S108", "E501"]
+"tests/**" = ["S101", "S105", "S106", "S108", "E501"]
+# Скрипты разработчика — вывод в консоль и запуск команд.
+"scripts/**" = ["S603", "S607"]
+
+[tool.ruff.format]
+line-ending = "lf"
+
+# Типы (TYPE-2): новый проект — strict на весь код. Пакет game/ добавляется в files вместе с первым модулем.
+[tool.mypy]
+python_version = "3.12"
+strict = true
+warn_unused_ignores = true
+files = ["scripts"]
+exclude = ["/tests/", "^legacy/"]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
+addopts = "-p no:cacheprovider"
